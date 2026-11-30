@@ -1,0 +1,48 @@
+## 5120 5120 680 fusion=default lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=5120 r=680 n_tok=1: 36.52 us per projection (360 nodes/graph)
+## 5120 5120 680 fusion=0 lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=5120 r=680 n_tok=1: 69.64 us per projection (360 nodes/graph)
+## 5120 5120 680 q4_k
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+q4_k n_in=5120 n_out=5120 r=680 n_tok=1: 49.37 us per projection (40 nodes/graph)
+## 5120 1024 216 fusion=default lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=1024 r=216 n_tok=1: 15.15 us per projection (360 nodes/graph)
+## 5120 1024 216 fusion=0 lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=1024 r=216 n_tok=1: 48.19 us per projection (360 nodes/graph)
+## 5120 1024 216 q4_k
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+q4_k n_in=5120 n_out=1024 r=216 n_tok=1: 17.53 us per projection (40 nodes/graph)
+## 5120 17408 1064 fusion=default lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=17408 r=1064 n_tok=1: 76.26 us per projection (360 nodes/graph)
+## 5120 17408 1064 fusion=0 lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=5120 n_out=17408 r=1064 n_tok=1: 93.65 us per projection (360 nodes/graph)
+## 5120 17408 1064 q4_k
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+q4_k n_in=5120 n_out=17408 r=1064 n_tok=1: 117.82 us per projection (40 nodes/graph)
+## 17408 5120 1064 fusion=default lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=17408 n_out=5120 r=1064 n_tok=1: 62.07 us per projection (360 nodes/graph)
+## 17408 5120 1064 fusion=0 lb
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+lb n_in=17408 n_out=5120 r=1064 n_tok=1: 69.23 us per projection (360 nodes/graph)
+## 17408 5120 1064 q4_k
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 16191 MiB):
+  Device 0: AMD Radeon RX 9070 XT, gfx1201 (0x1201), VMM: no, Wave Size: 32, VRAM: 16191 MiB
+q4_k n_in=17408 n_out=5120 r=1064 n_tok=1: 92.93 us per projection (40 nodes/graph)
