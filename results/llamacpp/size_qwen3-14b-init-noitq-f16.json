@@ -1,0 +1,24 @@
+{
+ "file": "littlebit-qwen3-14b-init-0.55-noitq-f16.gguf",
+ "file_MiB": 3987.2142028808594,
+ "dense_params": 14768307200,
+ "linear_params": 13212057600,
+ "bpw_whole_file": 2.264794231799295,
+ "bpw_linear_layers": 0.6427517361111111,
+ "littlebit_eff_bit_target": 0.550000011920929,
+ "parts_MiB": {
+  "embeddings": 1483.75,
+  "littlebit_factors": 997.646484375,
+  "littlebit_g": 14.6875,
+  "lm_head": 1483.75,
+  "norms": 1.62109375
+ },
+ "parts_share": {
+  "embeddings": 0.37212698503329833,
+  "littlebit_factors": 0.25021140917239315,
+  "littlebit_g": 0.00368364959910805,
+  "lm_head": 0.37212698503329833,
+  "norms": 0.00040657302756112783
+ },
+ "metadata_and_header_MiB": 5.759124755859375
+}
