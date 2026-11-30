@@ -72,6 +72,12 @@ class DenseSource:
             self._handles[f] = self._safe_open(str(self.dir / f), framework="pt", device="cpu").__enter__()
         return self._handles[f].get_tensor(name)
 
+    def close(self):
+        """Unmap all shards. Open handles keep every page read so far mapped (counted in RSS)."""
+        for h in self._handles.values():
+            h.__exit__(None, None, None)
+        self._handles.clear()
+
 
 # ---------------------------------------------------------------------------------------------
 # model structure
@@ -293,6 +299,7 @@ def main():
     p = out / shard_name["other"]
     if not (args.resume and p.exists()):
         write_shard(p, dense_tensors("other"))
+        src.close()
 
     if not args.per_layer_seed:
         set_seed(args.seed)  # after the meta skeleton, right before the first conversion
@@ -319,6 +326,7 @@ def main():
                 ranks.add(int(root.get_submodule(name).split_dim_used))
                 del root, w, b
         write_shard(p, tensors)
+        src.close()  # keeps peak RSS at one layer's worth of mapped source pages
         n_done += 1
         dt = time.time() - t0
         rem = len([x for x in todo if x > li])
