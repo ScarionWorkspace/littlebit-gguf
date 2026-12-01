@@ -22,8 +22,13 @@ Werte aus der Wiederholung am 2026-12-01 bei leerem PC (`scripts/run_phase5_benc
 
 ### Offen
 - 14B: CPU-Abweichung setzt schon bei `kqv_out` ein (8B erst nach der FFN-Norm). Vermutung: repack-Pfad bei den q/k-Shapes, nicht geprüft.
-- Ollama-Test mit dem 14B (WP3.7) noch nicht gemacht.
-- `TRAINING_PLAN.md` liegt vor (WP5a). T0 wird separat eingetragen.
+- `TRAINING_PLAN.md` liegt vor (WP5a). T0 steht im eigenen Eintrag (Branch `training-t0`).
+
+### Ollama 14B und dichtes 32B (2026-12-01)
+- **Ollama mit dem 14B-Init (WP3.7):** `modelfiles/littlebit-qwen3-14b-init.Modelfile`, `ollama create` läuft durch, das Modell liegt vollständig im VRAM (2,36 GiB) und generiert mit **91 t/s** (256 Tokens, greedy, nach Warmup; `results/llamacpp/ollama_qwen3-14b-init.json`). llama-bench: 96,5 t/s. Der Text ist wie erwartet sinnlos (untrainiert).
+- **Dichtes Qwen3-32B Q4_K_M, PPL nach LittleBit-Methode: 7,646** (146/146 Fenster, `results/baselines/ppl_wikitext2_s2048_qwen3-32b-Q4_K_M.json`, 18 847 MiB). Teilweise ausgelagert: 42 von 64 Layern auf der GPU, ~11,4 s pro Fenster, 28 min gesamt. Das ist der dichte Referenzwert für ein späteres trainiertes LittleBit-32B. Zum Vergleich: Qwen3-8B Q4_K_M 9,82, Q2_K 10,84.
+- Abweichung von `run_dense_baselines.sh`: Die imatrix wurde auf einem Q6_K berechnet statt auf BF16, weil die 65 GB BF16 weder in VRAM noch in RAM passen. Kalibrierdaten gleich. Skript: `scripts/run_dense_32b_ppl.sh` (berechnet `-ngl` aus den Tensorgrößen und dem freien VRAM, damit nichts in den geteilten Speicher ausweicht). Keine llama-bench-Zahlen für das dichte 32B (passt nicht in den VRAM).
+- Lokal angelegt (nicht im Repo): `../gguf/qwen3-32b-{bf16,Q6_K,Q4_K_M}.gguf` und `qwen3-32b.imatrix.gguf` (~120 GB). BF16 und Q6_K können nach Rückfrage gelöscht werden.
 
 ### WP4 (2026-12-01)
 - Benchmarks mit `-r 5` wiederholt (Tabelle oben).

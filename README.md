@@ -83,7 +83,9 @@ tg128 with 5 repetitions. Same-size dense baselines were measured in the same ru
 | Qwen3-8B Q2_K (dense) | 3130 MiB | 3.21 | 117.1 |
 
 - **The 32B is the same file size as Qwen3-8B Q2_K.** Whether it is also better can only be answered
-  with a trained checkpoint.
+  with a trained checkpoint. For reference, the same PPL method gives 10.84 for Qwen3-8B Q2_K and
+  7.65 for dense Qwen3-32B Q4_K_M (18.4 GiB, partial GPU offload, `scripts/run_dense_32b_ppl.sh`).
+- Ollama runs the 14B init fully on the GPU at 91 tok/s (`modelfiles/littlebit-qwen3-14b-init.Modelfile`).
 - Every projection takes the LittleBit path on the GPU (no dense fallback), and `test-backend-ops` covers
   the new shapes (133/133 Q1_0 MUL_MAT, 72/72 fused LittleBit cases). Block 0 matches the simulation of
   llama.cpp's arithmetic to 6–7e-8 on CPU and HIP, as for the 8B.

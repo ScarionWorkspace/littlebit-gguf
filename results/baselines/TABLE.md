@@ -25,5 +25,6 @@
 | qwen3-8b-Q4_K_M | 8.19 B | 4795 | 4.91 | 9.82 | 4255 ± 507 | 102.4 |
 | littlebit-qwen3-32b-init-0.55-noitq-f16 | 32.76 B | 5273 | 1.35 | n/a (untrainiertes Init: nur Größe/Geschwindigkeit) | 1174 ± 26 | 49.6 fusioniert / 36.2 ungefusioniert |
 | qwen3-8b-Q8_0 | 8.19 B | 8306 | 8.51 | 9.74 | 4611 ± 872 | 68.9 |
+| qwen3-32b-Q4_K_M | 32.76 B | 18847 | 4.83 | 7.65 | – | – |
 
 Zeilen `*-init-*`: untrainierte LittleBit-Inits (Phase 5), nur Größe und Geschwindigkeit, keine PPL. Ihre Geschwindigkeit stammt aus `results/llamacpp/llama-bench_hip_phase5-*.json` (eigener Lauf mit den Baselines gleicher Größe, pp512 mit Fusion im Standard); die übrigen Zeilen aus `results/baselines/llama-bench_hip*.json`. Läufe aus verschiedenen Sitzungen sind nur grob vergleichbar.
