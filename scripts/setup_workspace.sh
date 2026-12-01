@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 GH_USER="${GH_USER:-ScarionWorkspace}"
 [ -d LittleBit ] || git clone https://github.com/SamsungLabs/LittleBit.git
+# optional, for training T1 (MIT): set WITH_LITTLE_BIT=1
+[ "${WITH_LITTLE_BIT:-0}" = 1 ] && [ ! -d little-bit ] && git clone https://github.com/mgiachetti/little-bit.git
 if [ ! -d llama.cpp ]; then
   git clone -b littlebit "https://github.com/${GH_USER}/llama.cpp.git"
   git -C llama.cpp remote add upstream https://github.com/ggml-org/llama.cpp.git
