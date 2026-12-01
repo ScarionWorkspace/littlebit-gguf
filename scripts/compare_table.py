@@ -33,6 +33,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=str(ROOT / "results/baselines"))
     ap.add_argument("--gguf-dir", default=str(ROOT.parent / "gguf"))
+    ap.add_argument("--init-results", default=str(ROOT / "results/llamacpp"))
     args = ap.parse_args()
     res = Path(args.results)
 
@@ -53,15 +54,42 @@ def main():
         b = bench.get(name, {})
         n_par = dense_params(Path(args.gguf_dir), family(name), pcache)
         part = "" if done else f" ({r['n_chunks_done']}/{r['n_chunks_total']} Fenster)"
-        rows.append((size, name, n_par, r["ppl"], part, b.get("pp"), b.get("tg")))
+        ppl_s = f"{r['ppl']:.4g}" if r["ppl"] > 1e4 else f"{r['ppl']:.2f}"
+        tg = b.get("tg")
+        rows.append((size, name, n_par, ppl_s + part, b.get("pp"), f"{tg[0]:.1f}" if tg else "–"))
+
+    # Untrained LittleBit inits (Phase 5): size and speed only, never PPL. Sizes and dense parameter
+    # counts come from gguf_size_report.py, speeds from the Phase 5 llama-bench runs (fusion at the
+    # default = fused on AMD, and GGML_CUDA_LB_FUSION=0), where the same-size baselines ran too.
+    init_bench: dict = {}
+    for mode in ("default", "0"):
+        for bf in sorted(Path(args.init_results).glob(f"llama-bench_hip_phase5-*_fusion-{mode}.json")):
+            for row in json.loads(bf.read_text()):
+                name = Path(row["model_filename"]).stem
+                key = "pp" if row["n_prompt"] > 0 else "tg"
+                init_bench.setdefault(name, {})[(key, mode)] = (row["avg_ts"], row["stddev_ts"])
+    for f in sorted(Path(args.init_results).glob("size_*-init-*.json")):
+        s = json.loads(f.read_text())
+        name = Path(s["file"]).stem
+        b = init_bench.get(name, {})
+        size = round(s["file_MiB"] * 2**20)
+        tg_f, tg_u = b.get(("tg", "default")), b.get(("tg", "0"))
+        tg_s = (f"{tg_f[0]:.1f} fusioniert / {tg_u[0]:.1f} ungefusioniert" if tg_f and tg_u
+                else f"{tg_f[0]:.1f}" if tg_f else "–")
+        rows.append((size, name, s["dense_params"], "n/a (untrainiertes Init: nur Größe/Geschwindigkeit)",
+                     b.get(("pp", "default")), tg_s))
 
     print("| Modell | Parameter | Größe (MiB) | bpw (ganze Datei) | PPL WikiText-2 | pp512 t/s | tg128 t/s |")
     print("|---|---:|---:|---:|---:|---:|---:|")
     fmt = lambda v: f"{v[0]:.0f} ± {v[1]:.0f}" if v else "–"  # noqa: E731
-    for size, name, n_par, ppl, part, pp, tg in sorted(rows):
-        ppl_s = f"{ppl:.4g}" if ppl > 1e4 else f"{ppl:.2f}"
-        print(f"| {name} | {n_par / 1e9:.2f} B | {size / 2**20:.0f} | {size * 8 / n_par:.2f} | {ppl_s}{part} | "
-              f"{fmt(pp)} | {(f'{tg[0]:.1f}' if tg else '–')} |")
+    for size, name, n_par, ppl_s, pp, tg_s in sorted(rows):
+        print(f"| {name} | {n_par / 1e9:.2f} B | {size / 2**20:.0f} | {size * 8 / n_par:.2f} | {ppl_s} | "
+              f"{fmt(pp)} | {tg_s} |")
+    print()
+    print("Zeilen `*-init-*`: untrainierte LittleBit-Inits (Phase 5), nur Größe und Geschwindigkeit, keine PPL. "
+          "Ihre Geschwindigkeit stammt aus `results/llamacpp/llama-bench_hip_phase5-*.json` (eigener Lauf mit "
+          "den Baselines gleicher Größe, pp512 mit Fusion im Standard); die übrigen Zeilen aus "
+          "`results/baselines/llama-bench_hip*.json`. Läufe aus verschiedenen Sitzungen sind nur grob vergleichbar.")
 
 
 if __name__ == "__main__":
