@@ -61,6 +61,34 @@ Ergebnis: `scripts/setup/install_rocm_wsl.sh` in einem separaten WSL-Fenster aus
 - **Ollama unter WSL: `LD_PRELOAD` nötig.** Ollama legt eigene Kopien der ROCm-Bibliotheken in `build/lib/ollama/rocm_v7_2/` (gleiche Version 7.2.4). Die WSL-Brücke `librocdxg` holt sich die HSA-Funktionen aber aus `/opt/rocm`. Damit laufen im Prozess zwei HSA-Laufzeiten, und der erste GPU-Zugriff hängt (`librocdxg.so: undefined symbol: hsa_signal_store_screlease`, bei Ollamas Speicherschätzung `fitting params to device memory`). Abhilfe: Ollama mit `LD_PRELOAD=/opt/rocm/lib/libhsa-runtime64.so.1 ./ollama serve` starten. Bei gleichem Soname lädt der Linker die gebündelte Kopie dann nicht mehr. Unser eigener llama.cpp-Build braucht das nicht. Das Problem betrifft vermutlich jedes Ollama mit ROCm unter WSL2, nicht nur LittleBit.
 - **Ollama nach geändertem `002-littlebit.patch` neu bauen:** Der Build wendet die Patches auf eine bereits gepatchte Kopie in `build/_deps/llama_cpp-src` an, und der Patch-Schritt bricht ab. Vorher zurücksetzen: `git -C build/_deps/llama_cpp-src checkout -- . && git -C build/_deps/llama_cpp-src clean -fd`, dann `cmake --build build`.
 
+### PyTorch mit ROCm (Training, T0) – **installiert und geprüft (2026-12-01)**
+
+Eigene venv `../.venv-rocm`, die CPU-venv `../.venv` bleibt unverändert. AMDs Radeon-Doku nennt für WSL keine eigene PyTorch-Anleitung (die WSL-Seite verweist auf librocdxg und die native Linux-Anleitung). Diese beschreibt Wheels bis ROCm 7.2.1. Auf `repo.radeon.com` gibt es dieselben Wheels für 7.2.4, passend zum installierten ROCm:
+
+```bash
+python3 -m venv ../.venv-rocm
+B=https://repo.radeon.com/rocm/manylinux/rocm-rel-7.2.4
+wget $B/torch-2.9.1%2Brocm7.2.4.lw.git39497456-cp312-cp312-linux_x86_64.whl \
+     $B/triton-3.5.1%2Brocm7.2.4.gita272dfa8-cp312-cp312-linux_x86_64.whl \
+     $B/torchvision-0.24.0%2Brocm7.2.4.gitb919bd0c-cp312-cp312-linux_x86_64.whl
+../.venv-rocm/bin/pip install --upgrade pip wheel
+../.venv-rocm/bin/pip install ./torch-*.whl ./triton-*.whl ./torchvision-*.whl
+../.venv-rocm/bin/pip install transformers==4.57.6 accelerate safetensors numpy
+```
+
+- Versionen: torch 2.9.1+rocm7.2.4, triton 3.5.1, torchvision 0.24.0, HIP 7.2.53211, transformers 4.57.6. torch 2.9.1 ist die Version, die AMD für die 7.2.x-Reihe dokumentiert. Auf dem Server liegen auch 2.10/2.11.
+- `HSA_ENABLE_DXG_DETECTION=1` muss gesetzt sein (steht in `~/.bashrc`). **Anders als bei Ollama ist keine Korrektur an der gebündelten HSA-Laufzeit nötig.** `torch.cuda.is_available()` ist sofort `True`.
+- Download: Der Torch-Wheel hat 1,65 GB. `repo.radeon.com` drosselt einzelne Verbindungen stark, parallele Range-Downloads helfen.
+- Prüfung: `scripts/rocm_smoke_test.py`, Ergebnis in `results/training/rocm_smoke.json`:
+
+| Test | Ergebnis |
+|---|---|
+| Gerät | RX 9070 XT, gfx1201, 15,8 GiB (14,4 GiB frei) |
+| bf16-Matmul 8192² | 85 TFLOPS |
+| `svd_lowrank` 5120×25600, q=1152 (FP32) | 2,0 s |
+| Trainingsschritt Qwen3-0.6B (bf16, Gradient-Checkpointing, AdamW, 2×2048 Tokens) | 0,89 s, ~4600 Tokens/s, Peak 8,4 GiB (Schleife 10,7 GiB) |
+| 30-min-Schleife | 2021 Schritte, kein Hänger, max. Schritt 1,7 s, Loss endlich und fallend |
+
 Recherche-Notizen (vor der Installation):
 
 Stand der Quellen:

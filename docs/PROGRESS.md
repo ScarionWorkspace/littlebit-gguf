@@ -1,5 +1,13 @@
 # Fortschritt
 
+## Stand 2026-12-01 – Training T0 (PyTorch auf ROCm unter WSL) bestanden
+
+Plan: `docs/TRAINING_PLAN.md`. Branch `training-t0` (auf `phase5-large-models`).
+- `../.venv-rocm` mit torch 2.9.1+rocm7.2.4 von `repo.radeon.com` (Installation in `SETUP.md`). Läuft ohne Korrektur an der gebündelten HSA-Laufzeit (anders als Ollama).
+- `scripts/rocm_smoke_test.py` → `results/training/rocm_smoke.json`: **alle Abnahmekriterien erfüllt.** Kein Hänger in 30 min (2021 Schritte, Median 0,89 s, max. 1,7 s), Loss endlich und fallend. bf16-Matmul 85 TFLOPS, `svd_lowrank` 5120×25600 q=1152 in 2,0 s, Qwen3-0.6B-Schritt mit 2×2048 Tokens ~4600 Tokens/s bei 8,4 GiB Peak.
+- Einordnung: Die Schleife läuft immer wieder über dieselben 16 Batches. Der Loss fällt deshalb bis 0,25, weil das Modell die Batches auswendig lernt. Das zeigt nur, dass das Training funktioniert, und sagt nichts über die Qualität. Während der ersten ~10 min liefen parallel die BF16-Konvertierung und die Q6_K-Quantisierung des dichten 32B (nur CPU/Platte). Die Schrittzeiten sind deshalb kein Richtwert für Kostenschätzungen, der kommt aus T1.
+- Nächster Schritt laut Plan: T1 (`mgiachetti/little-bit`, 300-Schritt-Lauf auf Qwen3-0.6B). Die GPU ist heute Nacht durch die PPL-Messung des dichten 32B belegt.
+
 ## Stand 2026-11-30 – Phase 5 (große Modelle, untrainierte Inits), Zwischenstand
 
 Branch `phase5-large-models` (Worktree `wt-phase5`), llama.cpp-Branch `littlebit-phase5-shapes` (Worktree `wt-llama-phase5`). Untrainierte Inits dienen nur für Korrektheit, Größe und Geschwindigkeit; keine PPL, keine Textqualität.
