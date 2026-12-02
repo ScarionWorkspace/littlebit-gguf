@@ -1,39 +1,76 @@
 {
- "what": "T1 300-step sanity run, mgiachetti/little-bit 02d146a, flags as in their 820 run (REPORT.md: 4x512 tokens/step, lr 8e-5, Joint-ITQ, skip token 0 + relative MSE)",
- "command": "train.py --model ../models/Qwen3-0.6B --init itq --bpw 0.55 --kv-rank-mult 1 --grad-ckpt --batch-size 1 --grad-accum 4 --lr 8e-5 --steps 300 --eval-every 1000 --eval-batches 20 --mse-skip-first 1 --mse-norm",
- "env": {
-  "torch": "2.11.0+rocm7.2.4",
-  "transformers": "5.25.0",
-  "gpu": "RX 9070 XT"
+ "status": "passed",
+ "cause_of_first_mismatch": "torch.compile on torch 2.11 ROCm drops SmoothSign backward: zero grad for U, V latents (scripts/check_littlebit_compile_grads.py)",
+ "run_eager": {
+  "what": "same command, TORCHDYNAMO_DISABLE=1 (eager LittleBit factors), seed 0, 2026-12-02",
+  "env_extra": {
+   "TORCHDYNAMO_DISABLE": "1"
+  },
+  "init_ppl": 19283132.74,
+  "final_ppl_full_test": 781.73,
+  "kl_step280": 3.4936,
+  "seconds_per_step": 4.07,
+  "step_log": [
+   "step     0  loss 37.7532  kl 13.5784  mse 2.41748  lr 1.33e-05  8s  mem 6.51G",
+   "step    20  loss 13.4828  kl 5.3857  mse 0.80971  lr 7.96e-05  89s  mem 6.51G",
+   "step    40  loss 12.4809  kl 5.7992  mse 0.66817  lr 7.74e-05  170s  mem 6.51G",
+   "step    60  loss 11.0917  kl 4.7225  mse 0.63692  lr 7.35e-05  251s  mem 6.51G",
+   "step    80  loss 11.0162  kl 4.8671  mse 0.61492  lr 6.81e-05  331s  mem 6.51G",
+   "step   100  loss 10.4182  kl 4.6695  mse 0.57487  lr 6.15e-05  412s  mem 6.51G",
+   "step   120  loss 10.8563  kl 4.7883  mse 0.60680  lr 5.38e-05  493s  mem 6.51G",
+   "step   140  loss 9.9418  kl 4.3928  mse 0.55490  lr 4.55e-05  574s  mem 6.51G",
+   "step   160  loss 9.2821  kl 3.8278  mse 0.54542  lr 3.70e-05  655s  mem 6.51G",
+   "step   180  loss 9.2729  kl 3.7823  mse 0.54906  lr 2.86e-05  736s  mem 6.51G",
+   "step   200  loss 9.8401  kl 4.1367  mse 0.57034  lr 2.07e-05  817s  mem 6.51G",
+   "step   220  loss 8.9670  kl 3.5109  mse 0.54560  lr 1.37e-05  898s  mem 6.51G",
+   "step   240  loss 9.3710  kl 3.7819  mse 0.55890  lr 7.94e-06  979s  mem 6.51G",
+   "step   260  loss 8.7930  kl 3.4388  mse 0.53542  lr 3.60e-06  1060s  mem 6.51G",
+   "step   280  loss 9.1836  kl 3.4936  mse 0.56900  lr 9.10e-07  1140s  mem 6.51G"
+  ],
+  "status": "passed (within 5 % of reference 819.67)"
  },
- "teacher_ppl_first20": 20.27,
- "init_ppl": 19283132.74,
- "final_ppl_full_test": 2188.4,
- "reference": {
-  "sink_aware_820": 820,
-  "paper_loss": 2238,
-  "kl_step280_sink_aware": 3.53,
-  "kl_step280_paper_loss": 4.75
+ "run_compiled_2026-12-01": {
+  "what": "T1 300-step sanity run, mgiachetti/little-bit 02d146a, flags as in their 820 run (REPORT.md: 4x512 tokens/step, lr 8e-5, Joint-ITQ, skip token 0 + relative MSE)",
+  "command": "train.py --model ../models/Qwen3-0.6B --init itq --bpw 0.55 --kv-rank-mult 1 --grad-ckpt --batch-size 1 --grad-accum 4 --lr 8e-5 --steps 300 --eval-every 1000 --eval-batches 20 --mse-skip-first 1 --mse-norm",
+  "env": {
+   "torch": "2.11.0+rocm7.2.4",
+   "transformers": "5.25.0",
+   "gpu": "RX 9070 XT"
+  },
+  "teacher_ppl_first20": 20.27,
+  "init_ppl": 19283132.74,
+  "final_ppl_full_test": 2188.4,
+  "reference": {
+   "sink_aware_820": 820,
+   "paper_loss": 2238,
+   "kl_step280_sink_aware": 3.53,
+   "kl_step280_paper_loss": 4.75
+  },
+  "kl_step280": 4.6686,
+  "seconds_per_step": 3.84,
+  "tokens_per_second": 533,
+  "peak_mem_gib": 6.51,
+  "step_log": [
+   "step     0  loss 37.7532  kl 13.5784  mse 2.41748  lr 1.33e-05  24s  mem 6.51G",
+   "step    20  loss 25.3001  kl 8.3971  mse 1.69030  lr 7.96e-05  99s  mem 6.51G",
+   "step    40  loss 17.4427  kl 7.4043  mse 1.00384  lr 7.74e-05  174s  mem 6.51G",
+   "step    60  loss 13.9263  kl 5.4365  mse 0.84898  lr 7.35e-05  249s  mem 6.51G",
+   "step    80  loss 13.5806  kl 5.5008  mse 0.80798  lr 6.81e-05  324s  mem 6.51G",
+   "step   100  loss 12.4733  kl 5.0971  mse 0.73762  lr 6.15e-05  399s  mem 6.51G",
+   "step   120  loss 12.7183  kl 5.1651  mse 0.75532  lr 5.38e-05  474s  mem 6.51G",
+   "step   140  loss 11.5941  kl 4.7639  mse 0.68302  lr 4.55e-05  550s  mem 6.51G",
+   "step   160  loss 11.0111  kl 4.3527  mse 0.66583  lr 3.70e-05  625s  mem 6.51G",
+   "step   180  loss 11.2892  kl 4.5756  mse 0.67136  lr 2.86e-05  700s  mem 6.51G",
+   "step   200  loss 12.0790  kl 5.1562  mse 0.69227  lr 2.07e-05  775s  mem 6.51G",
+   "step   220  loss 11.1792  kl 4.6026  mse 0.65766  lr 1.37e-05  850s  mem 6.51G",
+   "step   240  loss 11.6740  kl 4.9331  mse 0.67408  lr 7.94e-06  925s  mem 6.51G",
+   "step   260  loss 10.9760  kl 4.4673  mse 0.65086  lr 3.60e-06  1000s  mem 6.51G",
+   "step   280  loss 11.4689  kl 4.6686  mse 0.68003  lr 9.10e-07  1075s  mem 6.51G"
+  ]
  },
- "kl_step280": 4.6686,
- "seconds_per_step": 3.84,
- "tokens_per_second": 533,
- "peak_mem_gib": 6.51,
- "step_log": [
-  "step     0  loss 37.7532  kl 13.5784  mse 2.41748  lr 1.33e-05  24s  mem 6.51G",
-  "step    20  loss 25.3001  kl 8.3971  mse 1.69030  lr 7.96e-05  99s  mem 6.51G",
-  "step    40  loss 17.4427  kl 7.4043  mse 1.00384  lr 7.74e-05  174s  mem 6.51G",
-  "step    60  loss 13.9263  kl 5.4365  mse 0.84898  lr 7.35e-05  249s  mem 6.51G",
-  "step    80  loss 13.5806  kl 5.5008  mse 0.80798  lr 6.81e-05  324s  mem 6.51G",
-  "step   100  loss 12.4733  kl 5.0971  mse 0.73762  lr 6.15e-05  399s  mem 6.51G",
-  "step   120  loss 12.7183  kl 5.1651  mse 0.75532  lr 5.38e-05  474s  mem 6.51G",
-  "step   140  loss 11.5941  kl 4.7639  mse 0.68302  lr 4.55e-05  550s  mem 6.51G",
-  "step   160  loss 11.0111  kl 4.3527  mse 0.66583  lr 3.70e-05  625s  mem 6.51G",
-  "step   180  loss 11.2892  kl 4.5756  mse 0.67136  lr 2.86e-05  700s  mem 6.51G",
-  "step   200  loss 12.0790  kl 5.1562  mse 0.69227  lr 2.07e-05  775s  mem 6.51G",
-  "step   220  loss 11.1792  kl 4.6026  mse 0.65766  lr 1.37e-05  850s  mem 6.51G",
-  "step   240  loss 11.6740  kl 4.9331  mse 0.67408  lr 7.94e-06  925s  mem 6.51G",
-  "step   260  loss 10.9760  kl 4.4673  mse 0.65086  lr 3.60e-06  1000s  mem 6.51G",
-  "step   280  loss 11.4689  kl 4.6686  mse 0.68003  lr 9.10e-07  1075s  mem 6.51G"
- ]
+ "run_compiled_seed1_2026-12-02": {
+  "final_ppl_full_test": 2232.17,
+  "kl_step280": 4.7482,
+  "init_ppl": 25179598.07
+ }
 }
