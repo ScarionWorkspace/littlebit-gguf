@@ -1,5 +1,31 @@
 # Fortschritt
 
+## Stand 2026-12-02 – T1 Sanity-Lauf bestanden, Ursache der Abweichung gefunden
+
+- **Ursache:** `torch.compile` verliert unter torch 2.11 (ROCm) den Rückwärtspfad der eigenen Autograd-Funktion `SmoothSign`. Die latenten Vorzeichenmatrizen U und V bekommen dadurch **Gradient 0**, nur die Skalen h, g, l lernen. Das little-bit-Repo kompiliert `scaled_signs` ab Compute Capability 7.0. gfx1201 meldet 12.0, deren GTX 1080 (6.1) lief ohne Compile, und deren 820-Log stammt ohnehin vom ersten Commit ohne Compile.
+- Nachweis `scripts/check_littlebit_compile_grads.py` (eine Schicht 3072×1024, r=194): kompiliert vs. eager bei U/V relativer Fehler 1,0 (Norm 0 statt 2,9e4), bei h/g/l und der Ausgabe ~1e-7. GPU eager vs. CPU ~1e-6, ROCm rechnet also korrekt.
+- Ausgeschlossen, in dieser Reihenfolge: Die Flags greifen (MSE ~0,6 normiert statt ~100). Alter Code `fe78352` liefert Schritt 0 bitgleich zu HEAD. Die Init-Qualität stimmt mit deren `recon_init_0.55bpw.jsonl` überein (Layer 0, 7 Matrizen, 3 Nachkommastellen, GPU und CPU). Seed 1 lieferte ebenfalls 2232 (mit demselben Fehler). Die fp32-SDPA auf ROCm nutzt den MATH-Pfad, die Gradienten sind identisch.
+- **Wiederholung mit `TORCHDYNAMO_DISABLE=1`** (sonst gleicher Befehl, Seed 0): **PPL 781,73** (Referenz 819,67, −4,6 %), KL bei Schritt 280 3,49 (Referenz 3,53), ~4,1 s/Schritt statt 3,84. Damit **bestanden**. `results/training/t1_sanity_300.json` enthält jetzt beide Läufe.
+- **Regel für alle little-bit-Läufe auf ROCm, bis torch ≥ 2.14 für ROCm verfügbar ist:** `TORCHDYNAMO_DISABLE=1` setzen und vor jedem langen Lauf `scripts/check_littlebit_compile_grads.py` laufen lassen.
+- Issue-Entwurf für `mgiachetti/little-bit` liegt lokal in `drafts/` (nicht gesendet, das macht der Mensch).
+- **Nächster Schritt:** T1-Hauptlauf (~107M Tokens, Referenz-PPL 36,43 ±10 %, `--ckpt-every`) mit `TORCHDYNAMO_DISABLE=1`. Vorher Laufzeit schätzen und Start freigeben lassen (GPU ist dann tagelang belegt).
+
+## Stand 2026-12-01 – Training T0 (PyTorch auf ROCm unter WSL) bestanden
+
+Plan: `docs/TRAINING_PLAN.md`. Branch `training-t0` (auf `phase5-large-models`).
+- `../.venv-rocm` mit torch 2.9.1+rocm7.2.4 von `repo.radeon.com` (Installation in `SETUP.md`). Läuft ohne Korrektur an der gebündelten HSA-Laufzeit (anders als Ollama).
+- `scripts/rocm_smoke_test.py` → `results/training/rocm_smoke.json`: **alle Abnahmekriterien erfüllt.** Kein Hänger in 30 min (2021 Schritte, Median 0,89 s, max. 1,7 s), Loss endlich und fallend. bf16-Matmul 85 TFLOPS, `svd_lowrank` 5120×25600 q=1152 in 2,0 s, Qwen3-0.6B-Schritt mit 2×2048 Tokens ~4600 Tokens/s bei 8,4 GiB Peak.
+- Einordnung: Die Schleife läuft immer wieder über dieselben 16 Batches. Der Loss fällt deshalb bis 0,25, weil das Modell die Batches auswendig lernt. Das zeigt nur, dass das Training funktioniert, und sagt nichts über die Qualität. Während der ersten ~10 min liefen parallel die BF16-Konvertierung und die Q6_K-Quantisierung des dichten 32B (nur CPU/Platte). Die Schrittzeiten sind deshalb kein Richtwert für Kostenschätzungen, der kommt aus T1.
+
+## Stand 2026-12-01 nachts – T1 Sanity-Lauf (300 Schritte): Ergebnis unklar (geklärt am 2026-12-02, siehe oben)
+
+- `../little-bit` (`mgiachetti/little-bit`, MIT, `02d146a`) geklont. Eigene venv `../.venv-rocm-t1`: Das Repo verlangt torch ≥ 2.14 und transformers ≥ 5.19, die neueste ROCm-7.2.4-Version ist torch 2.11.0. Installiert sind torch 2.11.0+rocm7.2.4, triton 3.7.0 und transformers 5.25.0. `.venv-rocm` (transformers 4.57) bleibt für T3 (offizieller LittleBit-Code). Tests des Repos: 17/17 grün auf der GPU.
+- Lauf mit denselben Flags wie deren 820-Lauf (laut `REPORT.md` 4×512 Tokens/Schritt, nicht 2048 wie im Plan angenommen; lr 8e-5, Joint-ITQ, `--mse-skip-first 1 --mse-norm`), `results/training/t1_sanity_300.json`.
+- **Ergebnis: PPL 2188 (voller Test) statt 820.** Formal ist das „dieselbe Größenordnung“. Der Wert liegt aber fast genau auf deren Variante **ohne** den Sink-Fix (2238), und auch der KL bei Schritt 280 passt dazu (4,67; deren Werte: 4,75 ohne Fix, 3,53 mit). Lehrer-PPL (erste 20 Fenster) 20,27, Init-PPL 1,9e7. Der Lauf ist damit **nicht als bestanden gewertet**.
+- Mögliche Ursachen, ungeprüft: andere torch/transformers-Version (z. B. Attention-Implementierung beim Sink-Token), die Flags greifen trotz Laufnamen `msenorm-skip1` nicht wie erwartet, oder Streuung (300 Schritte, Einzelläufe).
+- Durchsatz: 3,84 s/Schritt = ~530 Tokens/s bei Sequenzlänge 512, 6,5 GiB. Das ist nur ein grober Richtwert, mit Sequenzlänge 2048 (echter Lauf) wird es anders.
+- **Nächster Schritt:** Ursache klären, bevor der lange Lauf (107M Tokens) startet. Vorschlag: denselben Lauf ohne die beiden Flags wiederholen (bei ~2238 bewirken die Flags hier nichts), im Code nachlesen, wie `--mse-skip-first`/`--mse-norm` wirken, und Attention-Implementierung/Versionen vergleichen.
+
 ## Stand 2026-11-30 – Phase 5 (große Modelle, untrainierte Inits), Zwischenstand
 
 Branch `phase5-large-models` (Worktree `wt-phase5`), llama.cpp-Branch `littlebit-phase5-shapes` (Worktree `wt-llama-phase5`). Untrainierte Inits dienen nur für Korrektheit, Größe und Geschwindigkeit; keine PPL, keine Textqualität.
