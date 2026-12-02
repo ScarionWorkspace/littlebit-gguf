@@ -1,0 +1,10 @@
+{
+ "model": "littlebit-qwen3-14b-init (untrained init, Q4_K_M embeddings)",
+ "prompt": "The capital of France is",
+ "eval_count": 256,
+ "tg_tok_per_s": 90.94099776484079,
+ "size_vram": 2536085912,
+ "size": 2536085912,
+ "text_first_200_chars": " Spotlight Spotlight Spotlight\u96bc\u96bc\u96bc Spotlight\u4e00\u5bf9\u4e00\u96bc Spotlight\u53d8\u901ferrat\u96bc\u043b\u0438\u0442SpecifierWithString(planSpecifier\u7528\u91cfogradynos\u96bc Spotlight\u96bc\u8a89 Spotlight\u96bc\u59ab(Book\u96bc\u59ab\u59ab\u5830(plandit(planSpecifier\u3057\u305f\u3082\u306e\u59ab(plan(Bookiad(plan\u96bc\u59ab(plan(B",
+ "note": "untrained init: text is gibberish, only loading and speed matter"
+}

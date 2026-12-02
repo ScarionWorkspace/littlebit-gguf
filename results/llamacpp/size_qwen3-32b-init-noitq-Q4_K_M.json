@@ -1,0 +1,24 @@
+{
+ "file": "littlebit-qwen3-32b-init-0.55-noitq-Q4_K_M.gguf",
+ "file_MiB": 3331.275665283203,
+ "dense_params": 32762123264,
+ "linear_params": 31205621760,
+ "bpw_whole_file": 0.8529595432755893,
+ "bpw_linear_layers": 0.6174731182795699,
+ "littlebit_eff_bit_target": 0.550000011920929,
+ "parts_MiB": {
+  "embeddings": 417.3046875,
+  "littlebit_factors": 2268.0,
+  "littlebit_g": 29.0,
+  "lm_head": 608.5693359375,
+  "norms": 2.58203125
+ },
+ "parts_share": {
+  "embeddings": 0.12526873469191674,
+  "littlebit_factors": 0.6808202706356303,
+  "littlebit_g": 0.008705373830878872,
+  "lm_head": 0.1826835714257119,
+  "norms": 0.0007750878370434987
+ },
+ "metadata_and_header_MiB": 5.819610595703125
+}

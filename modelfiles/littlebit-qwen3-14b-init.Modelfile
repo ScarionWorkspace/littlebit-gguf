@@ -1,0 +1,7 @@
+# UNTRAINED LittleBit Qwen3-14B init (0.55 bpw, SVD init without ITQ, 0 QAT steps). For testing that
+# Ollama loads and runs 14B-shaped LittleBit files and for speed only: the output is gibberish.
+# Create the GGUF with scripts/make_littlebit_init_streaming.py, convert_littlebit_to_gguf.py and
+# llama-quantize Q4_K_M (see README). Needs an Ollama build with the LittleBit compat patch.
+FROM ../../gguf/littlebit-qwen3-14b-init-0.55-noitq-Q4_K_M.gguf
+PARAMETER temperature 0
+PARAMETER num_predict 128

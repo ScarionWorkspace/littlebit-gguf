@@ -31,7 +31,8 @@ import torch
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from littlebit_ref.checkpoint import LBPath, load_checkpoint  # noqa: E402
+from littlebit_ref.checkpoint import LBPackedPath, LBPath, load_checkpoint  # noqa: E402
+from littlebit_ref.packing import packed_to_q1_0  # noqa: E402
 
 # Shared format (GeniusDevam/littlebit-gguf#1): version 1 = lb_v padded to r_pad,
 # version 2 = lb_v at the true rank r. This converter never pads lb_v, so a file is version 1
@@ -61,11 +62,18 @@ def q1_0_raw(signs: torch.Tensor, scales: torch.Tensor, row_len: int) -> np.ndar
     return np.ascontiguousarray(np.concatenate([d, qs], axis=-1).reshape(rows, -1))
 
 
-def lb_tensors(p: LBPath) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(lb_u, lb_v) as raw Q1_0 bytes and lb_g as float32."""
+def lb_tensors(p: LBPath | LBPackedPath) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(lb_u, lb_v) as raw Q1_0 bytes and lb_g as float32.
+
+    LBPackedPath goes straight from LittleBit's packed words to Q1_0 (packed_to_q1_0, same bytes
+    as q1_0_raw on the unpacked signs, tests/test_packed_q1_0.py), LBPath through q1_0_raw."""
     r_pad = pad_to(p.rank, QK1_0)
-    u = q1_0_raw(p.U, p.h, r_pad)
-    v = q1_0_raw(p.V, p.l, p.V.shape[1])
+    if isinstance(p, LBPackedPath):
+        u = packed_to_q1_0(p.U_packed, p.r, p.h, r_pad)
+        v = packed_to_q1_0(p.V_packed, p.n_in, p.l, p.n_in)
+    else:
+        u = q1_0_raw(p.U, p.h, r_pad)
+        v = q1_0_raw(p.V, p.l, p.V.shape[1])
     return u, v, p.g.to(torch.float32).numpy()
 
 
@@ -90,7 +98,8 @@ def main():
     import gguf
     from conversion import get_model_class  # llama.cpp (MIT)
 
-    ck = load_checkpoint(args.model, dtype=torch.float64, keep_dense_dtype=True,
+    # packed signs (1 bit each) and no dense tensors: embeddings etc. are read by llama.cpp's converter
+    ck = load_checkpoint(args.model, dtype=torch.float64, unpack=False, load_dense=False,
                          l_round=torch.bfloat16 if args.l_round == "bf16" else None)
     if ck.config.get("architectures", [None])[0] != "Qwen3ForCausalLM":
         raise SystemExit(f"only Qwen3ForCausalLM is supported so far, got {ck.config.get('architectures')}")
@@ -134,7 +143,8 @@ def main():
 
         def generate_extra_tensors(self):
             yield from super().generate_extra_tensors()
-            for prefix, lin in ck.linears.items():
+            for prefix in list(ck.linears):
+                lin = ck.linears.pop(prefix)  # drop the packed words once written
                 base = self.map_tensor_name(prefix + ".weight").removesuffix(".weight")
                 for sfx, p in (("", lin.main), ("_r", lin.residual)):
                     if p is None:

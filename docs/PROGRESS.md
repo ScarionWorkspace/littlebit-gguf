@@ -1,5 +1,41 @@
 # Fortschritt
 
+## Stand 2026-11-30 – Phase 5 (große Modelle, untrainierte Inits), Zwischenstand
+
+Branch `phase5-large-models` (Worktree `wt-phase5`), llama.cpp-Branch `littlebit-phase5-shapes` (Worktree `wt-llama-phase5`). Untrainierte Inits dienen nur für Korrektheit, Größe und Geschwindigkeit; keine PPL, keine Textqualität.
+
+### Erledigt
+- **WP0:** llama.cpp#2/#3 und ollama#1 waren schon gemergt. Ollama-Patch neu erzeugt (fehlte nur der qwen35-Loader): ScarionWorkspace/ollama#2, offen. Beide Patches gehen sauber auf `b12257`, Ollama baut. Bei geändertem 002-Patch muss `build/_deps/llama_cpp-src` zurückgesetzt werden (`git checkout -- . && git clean -fd`), sonst bricht der Patch-Schritt ab (in `SETUP.md` eingetragen).
+- **WP1, Streaming-Init** (`scripts/make_littlebit_init_streaming.py`, `scripts/compare_checkpoints.py`): 0.6B mit globalem RNG-Strom und ITQ **bit-gleich** zum alten Skript (3838/3838 Tensoren), Golden Files bleiben gültig. Resume (`--per-layer-seed --resume`) gleich einem ununterbrochenen Lauf. Kosten 14B: ohne ITQ 0,45 min/Layer, mit ITQ 2,03 min/Layer. Nach dem Schließen der Quell-Shards pro Layer bleibt Peak-RSS flach (32B: 3,9 GB, vorher beim 14B 14 GB durch gemappte Seiten).
+- **WP2, Konverter:** direkt von LittleBits gepackten Wörtern nach Q1_0 (`packed_to_q1_0`, `tests/test_packed_q1_0.py`). GGUF sha256 unverändert (8B `none` und `bf16`, 0.6B-Init). 8B: Peak-RSS 12,3 → 8,2 GB, 54 → 19 s. 14B 9,9 GB, 32B 10,8 GB.
+- **WP3, 14B und 32B Ende-zu-Ende:** Inits ohne ITQ (14B 19:38 min, 32B 46:47 min), Ranks wie im Dry-Run (680/216/1064 bzw. 848/216/1152). Alle Projektionen im LittleBit-Pfad (280 bzw. 448 je Faktor, keine dichten Projektionsgewichte), 41/41 bzw. 65/65 Layer auf der GPU. `test-backend-ops` mit den neuen Shapes: 133/133 Q1_0-MUL_MAT, 72/72 LITTLEBIT_LINEAR in allen drei Fusionsmodi.
+
+| Init (untrainiert) | Datei | bpw Linear | tg128 HIP Fusion an / aus | Vergleich gleicher Größe (gleicher Lauf) |
+|---|---|---|---|---|
+| 14B Q4_K_M | 2046 MiB | 0,643 | 96,5 / 65,5 t/s | Qwen3-8B IQ1_S (2018 MiB): 137,6 t/s |
+| 32B Q2_K | 3157 MiB | 0,617 | 53,3 / 38,1 t/s | Qwen3-8B Q2_K (3130 MiB): 117,1 t/s |
+
+Werte aus der Wiederholung am 2026-12-01 bei leerem PC (`scripts/run_phase5_bench.sh`, `-r 5`, sonst gleiche Binärdatei und Einstellungen). tg-Streuung jetzt ±0,1–1,7 t/s (vorher bis ±80). pp512 steigt über die Wiederholungen an (die erste ist immer die niedrigste, GPU-Takt), daher dort größere Streuung. Der erste Lauf (`-r 3`, 30.11.) lag bei 88/62 bzw. 52/35 t/s, die Baselines bei 134 bzw. 111 t/s. Bei gleicher Größe: 14B 70 %, 32B 46 % der dichten Geschwindigkeit.
+
+- `lb_bench_linear`: LittleBit-Projektionen ~313 µs pro Layer beim 32B (≈ 20 ms/Token, erklärt die 51 t/s); dichtes Q4_K bräuchte ~37 ms. Große FFN-Projektionen nur ~130 GB/s → Ziel fürs Kernel-Tuning.
+- Step-Check Block 0 (FA aus): `Vcur` (LittleBit-Pfad) 6–7e-8 zur Simulation auf CPU und HIP ohne Fusion, wie beim 8B. Danach F16-K·Q (GPU) bzw. repack-Q8 (CPU). Mit Fusion folgt HIP der exakten Referenz (~2e-4, FP32 ohne Q8).
+
+### Offen
+- 14B: CPU-Abweichung setzt schon bei `kqv_out` ein (8B erst nach der FFN-Norm). Vermutung: repack-Pfad bei den q/k-Shapes, nicht geprüft.
+- `TRAINING_PLAN.md` liegt vor (WP5a). T0 steht im eigenen Eintrag (Branch `training-t0`).
+
+### Ollama 14B und dichtes 32B (2026-12-01)
+- **Ollama mit dem 14B-Init (WP3.7):** `modelfiles/littlebit-qwen3-14b-init.Modelfile`, `ollama create` läuft durch, das Modell liegt vollständig im VRAM (2,36 GiB) und generiert mit **91 t/s** (256 Tokens, greedy, nach Warmup; `results/llamacpp/ollama_qwen3-14b-init.json`). llama-bench: 96,5 t/s. Der Text ist wie erwartet sinnlos (untrainiert).
+- **Dichtes Qwen3-32B Q4_K_M, PPL nach LittleBit-Methode: 7,646** (146/146 Fenster, `results/baselines/ppl_wikitext2_s2048_qwen3-32b-Q4_K_M.json`, 18 847 MiB). Teilweise ausgelagert: 42 von 64 Layern auf der GPU, ~11,4 s pro Fenster, 28 min gesamt. Das ist der dichte Referenzwert für ein späteres trainiertes LittleBit-32B. Zum Vergleich: Qwen3-8B Q4_K_M 9,82, Q2_K 10,84.
+- Abweichung von `run_dense_baselines.sh`: Die imatrix wurde auf einem Q6_K berechnet statt auf BF16, weil die 65 GB BF16 weder in VRAM noch in RAM passen. Kalibrierdaten gleich. Skript: `scripts/run_dense_32b_ppl.sh` (berechnet `-ngl` aus den Tensorgrößen und dem freien VRAM, damit nichts in den geteilten Speicher ausweicht). Keine llama-bench-Zahlen für das dichte 32B (passt nicht in den VRAM).
+- Lokal angelegt (nicht im Repo): `../gguf/qwen3-32b-{bf16,Q6_K,Q4_K_M}.gguf` und `qwen3-32b.imatrix.gguf` (~120 GB). BF16 und Q6_K können nach Rückfrage gelöscht werden.
+
+### WP4 (2026-12-01)
+- Benchmarks mit `-r 5` wiederholt (Tabelle oben).
+- `TABLE.md`: `compare_table.py` übernimmt die Init-Zeilen aus `results/llamacpp/size_*-init-*.json` und den Phase-5-Läufen. PPL-Spalte „n/a (untrainiertes Init: nur Größe/Geschwindigkeit)“, tg fusioniert/ungefusioniert. Die bestehenden Zeilen sind unverändert.
+- README: Status Phase 5, Abschnitt „Larger models (untrained init)“ mit Hinweis, Streaming-Init im Quickstart. `SETUP.md`: `build/_deps/llama_cpp-src` bei geändertem Ollama-Patch zurücksetzen (erledigt). `docs/FORMAT.md` ist unverändert, wie erwartet.
+- Branch `qwen35-converter` mit ungesicherten Änderungen im Haupt-Checkout: bewusst nicht angefasst.
+
 ## Stand 2026-11-21 – Phase 4 (Ollama) abgeschlossen
 
 - **Integration über Ollamas eigenen Patch-Mechanismus:** Ollama holt llama.cpp `b12257` von Upstream und wendet `llama/compat/*.patch` an. Unsere Änderung liegt als `llama/compat/002-littlebit.patch` im Ollama-Fork (Branch `littlebit`, Commit `ccbd5630`), erzeugt aus dem llama.cpp-Fork mit `scripts/make_ollama_patch.sh` (nur `src/` und `ggml/src/`, Tests bleiben im Fork). 001 (Ollama) und 002 (LittleBit) lassen sich sauber übereinander anwenden. **Keine Änderung am Go-Code nötig.**

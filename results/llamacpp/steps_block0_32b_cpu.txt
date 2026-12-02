@@ -1,0 +1,6 @@
+attn_norm-0  llama.cpp vs sim 7.10e-08   vs exact 4.68e-08   (sim vs exact 6.42e-08)
+Vcur-0       llama.cpp vs sim 7.23e-08   vs exact 6.90e-03   (sim vs exact 6.90e-03)
+kqv_out-0    llama.cpp vs sim 6.99e-07   vs exact 1.39e-02   (sim vs exact 1.39e-02)
+ffn_norm-0   llama.cpp vs sim 4.31e-04   vs exact 8.06e-03   (sim vs exact 8.06e-03)
+ffn_out-0    llama.cpp vs sim 6.90e-03   vs exact 1.15e-02   (sim vs exact 1.13e-02)
+l_out-0      llama.cpp vs sim 6.31e-03   vs exact 1.10e-02   (sim vs exact 1.08e-02)

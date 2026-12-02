@@ -15,8 +15,9 @@ from littlebit_ref.numerics import Numerics
 from transformers import AutoTokenizer
 m, g, fa = sys.argv[1], sys.argv[2], sys.argv[3]
 tok = AutoTokenizer.from_pretrained(m)
-sm = Qwen3Ref.from_checkpoint(load_checkpoint(m, dtype=torch.float32, keep_dense_dtype=True), numerics=Numerics.llamacpp_q1_0())
-ex = Qwen3Ref.from_checkpoint(load_checkpoint(m, dtype=torch.float64, keep_dense_dtype=True))
+# only block 0 is compared: load just layer 0 (+ embeddings, lm_head), so 14B/32B fit in RAM twice
+sm = Qwen3Ref.from_checkpoint(load_checkpoint(m, dtype=torch.float32, keep_dense_dtype=True, n_layers=1), numerics=Numerics.llamacpp_q1_0())
+ex = Qwen3Ref.from_checkpoint(load_checkpoint(m, dtype=torch.float64, keep_dense_dtype=True, n_layers=1))
 ids = tok("The capital of France is", return_tensors='pt').input_ids[0]
 cs, ce = {}, {}
 sm.forward(ids, hook=lambda k, t: cs.__setitem__(k, t)); ex.forward(ids, hook=lambda k, t: ce.__setitem__(k, t))

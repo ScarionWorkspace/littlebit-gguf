@@ -23,7 +23,7 @@ run on llama.cpp's existing `Q1_0` kernels. Nothing is expanded back to dense we
 | 2 | GGUF format + converter (`docs/FORMAT.md`) | done |
 | 3 | llama.cpp: CPU + HIP (RX 9070 XT), correctness, PPL, baselines, profiling, fused GPU kernels (`docs/PROFILING.md`) | done; further kernel tuning possible |
 | 4 | Ollama: `ollama create` / `ollama run` via a compat patch, no Go changes | done |
-| 5 | Larger models, more architectures | open |
+| 5 | Larger models: Qwen3-14B / 32B run end to end (untrained inits: size, speed, layer checks), streaming init, low-memory converter | runtime done; quality waits for a trained checkpoint. More architectures open |
 
 Details and the decisions behind them: `docs/PROGRESS.md`. Related projects: `docs/RELATED.md`.
 
@@ -64,6 +64,36 @@ token). The llama.cpp fork now fuses each LittleBit projection into 2 GPU kernel
 (`ggml/src/ggml-cuda/littlebit.cu`): **82 -> 146 t/s** on the RX 9070 XT, and since activations stay F32
 it is also more exact than the unfused chain (KL vs. FP64 reference 3e-7 instead of 9e-4). Still slower than
 Qwen3-1.7B Q4_K_M (241 t/s); the large projections reach only ~100 GB/s so far (`docs/PROFILING.md`).
+
+## Larger models (untrained init: size and speed only)
+
+> **These are untrained LittleBit inits** (SVD init, no ITQ, 0 QAT steps). Their output is gibberish.
+> They show that the runtime handles 14B/32B shapes and how large and fast such models are; file size,
+> ranks and speed don't depend on training. **No quality (PPL) numbers exist yet.** That needs a trained
+> checkpoint, which nobody has published for these sizes.
+
+Qwen3-14B and Qwen3-32B at 0.55 bpw (ranks 680/216/1064 and 848/216/1152), RX 9070 XT, `llama-bench`
+tg128 with 5 repetitions. Same-size dense baselines were measured in the same run:
+
+| Model | File | bpw | Generation t/s (fused / unfused) |
+|---|---:|---:|---:|
+| LittleBit Qwen3-14B init, Q4_K_M embeddings | 2046 MiB | 1.16 | 96.5 / 65.5 |
+| Qwen3-8B IQ1_S (dense) | 2018 MiB | 2.07 | 137.6 |
+| LittleBit Qwen3-32B init, Q2_K embeddings | 3157 MiB | 0.81 | 53.3 / 38.1 |
+| Qwen3-8B Q2_K (dense) | 3130 MiB | 3.21 | 117.1 |
+
+- **The 32B is the same file size as Qwen3-8B Q2_K.** Whether it is also better can only be answered
+  with a trained checkpoint. For reference, the same PPL method gives 10.84 for Qwen3-8B Q2_K and
+  7.65 for dense Qwen3-32B Q4_K_M (18.4 GiB, partial GPU offload, `scripts/run_dense_32b_ppl.sh`).
+- Ollama runs the 14B init fully on the GPU at 91 tok/s (`modelfiles/littlebit-qwen3-14b-init.Modelfile`).
+- Every projection takes the LittleBit path on the GPU (no dense fallback), and `test-backend-ops` covers
+  the new shapes (133/133 Q1_0 MUL_MAT, 72/72 fused LittleBit cases). Block 0 matches the simulation of
+  llama.cpp's arithmetic to 6–7e-8 on CPU and HIP, as for the 8B.
+- At the same size, LittleBit generates at 70 % (14B) and 46 % (32B) of the dense model's speed. The 32B
+  launches ~1.8× the kernels of the 8B per token, and the large FFN projections only reach ~130 GB/s.
+  That is the next kernel-tuning target (`docs/PROFILING.md`).
+- Commands: `scripts/run_phase5_bench.sh`; raw numbers in `results/llamacpp/llama-bench_hip_phase5-*.json`
+  and `results/baselines/TABLE.md`.
 
 ## How it works
 
@@ -169,6 +199,13 @@ cd .. && .venv/bin/hf download Qwen/Qwen3-0.6B --local-dir models/Qwen3-0.6B && 
 # untrained LittleBit-2 init (SVD + Joint-ITQ, 0 QAT steps): correctness testing only
 ../.venv/bin/python scripts/make_littlebit_init.py --model ../models/Qwen3-0.6B \
     --littlebit-dir ../LittleBit --out ../models/qwen3-0.6b-lb-init-0.55 --eff-bit 0.55
+# large models: streaming init, one nn.Linear at a time (32B: peak RSS ~4 GB, ~47 min without ITQ on the CPU).
+# Same output as the script above (bit-identical for the 0.6B with the default global RNG stream).
+../.venv/bin/python scripts/make_littlebit_init_streaming.py --model ../models/Qwen3-32B --littlebit-dir ../LittleBit \
+    --dry-run                                         # ranks and size estimate from config.json only
+../.venv/bin/python scripts/make_littlebit_init_streaming.py --model ../models/Qwen3-32B --littlebit-dir ../LittleBit \
+    --out ../models/qwen3-32b-lb-init-0.55-noitq --eff-bit 0.55 --use-itq 0 --per-layer-seed --resume
+# the converter goes straight from packed signs to Q1_0 (32B: ~11 GB peak RSS), same commands as in step 2
 # reference vs. LittleBit's own inference
 ../.venv/bin/python scripts/compare_original.py --mode littlebit --emulate-bf16-l \
     --model ../models/qwen3-0.6b-lb-init-0.55 --littlebit-dir ../LittleBit
